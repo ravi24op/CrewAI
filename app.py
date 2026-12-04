@@ -1,8 +1,15 @@
+import os
 from crewai import Crew, Agent, Task, LLM
 from crewai_tools import SerperDevTool
 
 from dotenv import load_dotenv
 load_dotenv()
+
+for key in ("GEMINI_API_KEY", "SERPER_API_KEY"):
+    val = os.getenv(key) or st.secrets.get(key)
+    if val:
+        os.environ[key] = val
+
 
 topic = "AI in Healthcare"
 
@@ -14,8 +21,8 @@ topic = "AI in Healthcare"
 # A1 Researcher + Web Search (Serper API)------> A2 Content Creator(Summarization)
 # LLM Provider
 llm = LLM(
-    model="gemini/gemini-2.0-flash",
-)
+    model="gemini/gemini-3.5-flash-lite",
+)   
 # Tool
 search_tool = SerperDevTool(n=2)
 

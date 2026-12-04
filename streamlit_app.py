@@ -7,6 +7,15 @@ from dotenv import load_dotenv
 # Load environment variables
 load_dotenv()
 
+for key in ("GEMINI_API_KEY", "SERPER_API_KEY"):
+    val = os.getenv(key) or st.secrets.get(key)
+    if val:
+        os.environ[key] = val
+
+if not os.getenv("GEMINI_API_KEY") or not os.getenv("SERPER_API_KEY"):
+    st.warning("Please set both `GEMINI_API_KEY` and `SERPER_API_KEY` in Streamlit Secrets or `.env`.")
+    st.stop()
+    
 # Streamlit page config
 st.set_page_config(page_title="Content Reseracher &  Writer", page_icon="📰", layout="wide")
 
@@ -47,7 +56,7 @@ with st.sidebar:
 
 def generate_content(topic):
     llm = LLM(
-        model="gemini/gemini-2.0-flash",
+        model="gemini/gemini-3.5-flash-lite",
     )
 
     search_tool = SerperDevTool(n_results=1)

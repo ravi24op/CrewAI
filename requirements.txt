@@ -2,3 +2,4 @@ crewai
 crewai-tools
 python-dotenv
 streamlit
+crewai[google-genai]
