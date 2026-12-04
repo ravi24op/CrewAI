@@ -1,5 +1,7 @@
 # AI Content Research & Writing Assistant
 
+https://crewai-demo-app.streamlit.app
+
 A powerful content generation system built with CrewAI that combines research, analysis, and writing capabilities to produce high-quality blog posts on any topic.
 
 ## 🚀 Features
