@@ -24,7 +24,7 @@ llm = LLM(
     model="gemini/gemini-3.5-flash-lite",
 )   
 # Tool
-search_tool = SerperDevTool(n=2)
+search_tool = SerperDevTool(n_results=2)
 
 # Agent 1
 senior_research_analyst = Agent(

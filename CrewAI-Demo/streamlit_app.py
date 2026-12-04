@@ -15,7 +15,7 @@ for key in ("GEMINI_API_KEY", "SERPER_API_KEY"):
 if not os.getenv("GEMINI_API_KEY") or not os.getenv("SERPER_API_KEY"):
     st.warning("Please set both `GEMINI_API_KEY` and `SERPER_API_KEY` in Streamlit Secrets or `.env`.")
     st.stop()
-    
+
 # Streamlit page config
 st.set_page_config(page_title="Content Reseracher &  Writer", page_icon="📰", layout="wide")
 
@@ -155,13 +155,14 @@ if generate_button:
     with st.spinner('Generating content... This may take a moment.'):
         try:
             result = generate_content(topic)
+            output_text = str(getattr(result, "raw", result))
             st.markdown("### Generated Content")
             st.markdown(result)
 
             # Add download button
             st.download_button(
                 label="Download Content",
-                data=result.raw,
+                data=output_text,
                 file_name=f"{topic.lower().replace(' ', '_')}_article.md",
                 mime="text/markdown"
             )
