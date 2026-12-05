@@ -159,7 +159,7 @@ if generate_button:
             st.markdown("### Generated Content")
             st.markdown(result)
 
-            # Add download button
+            # Add download button.
             st.download_button(
                 label="Download Content",
                 data=output_text,
@@ -170,5 +170,7 @@ if generate_button:
             st.error(f"An error occurred: {str(e)}")
 
 # Footer
+
+
 st.markdown("---")
 st.markdown("Built with CrewAI, Streamlit and ChatGPT")
