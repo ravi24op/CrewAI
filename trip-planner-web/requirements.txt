@@ -1,0 +1,2 @@
+crewai==0.157.0
+streamlit==1.68.0
