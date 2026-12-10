@@ -1,6 +1,8 @@
 from datetime import date, timedelta
 import os
 import re
+import time
+from threading import Lock
 from urllib.parse import urlsplit, urlunsplit
 
 import streamlit as st
@@ -177,16 +179,102 @@ def run_crew(origin, cities, start, end, budget, interests, provider, key, refs=
 st.markdown('<span style="font-size: 78px; line-height: 1">🏖️ VacAIgent</span>', unsafe_allow_html=True)
 st.subheader("Let AI agents plan your next vacation!", divider="rainbow", anchor=False)
 
+
+OWNER_KEY_NAMES = {"Gemini": "GEMINI_API_KEY", "OpenAI": "OPENAI_API_KEY"}
+GOOGLE_ISSUERS = {"https://accounts.google.com", "accounts.google.com"}
+
+
+def owner_settings():
+    # In unconfigured/local/public mode the existing visitor workflow still works.
+    try:
+        auth = st.secrets.get("auth", {})
+        rules = st.secrets.get("owner", {})
+    except (FileNotFoundError, st.errors.StreamlitSecretNotFoundError):
+        return False, {}
+    emails = rules.get("allowed_emails", [])
+    ready = (isinstance(emails, (list, tuple)) and bool(emails)
+             and all(isinstance(auth.get(k), str) and auth[k].strip()
+                     for k in ("client_id", "client_secret", "cookie_secret", "redirect_uri",
+                               "server_metadata_url")))
+    return ready, rules
+
+
+def authorized_email(identity, emails, now=None):
+    if not getattr(identity, "is_logged_in", False):
+        return None
+    if getattr(identity, "email_verified", None) is not True:
+        return None
+    if getattr(identity, "iss", None) not in GOOGLE_ISSUERS:
+        return None
+    expiry = getattr(identity, "exp", None)
+    if type(expiry) not in (int, float) or not expiry > (time.time() if now is None else now):
+        return None
+    email = getattr(identity, "email", "")
+    permitted = {v.strip().casefold() for v in emails if isinstance(v, str) and v.strip()}
+    return email.casefold() if isinstance(email, str) and email.casefold() in permitted else None
+
+
+def saved_keys(rules, verified_email, provider):
+    if not verified_email:
+        return "", "", ""
+    names = (OWNER_KEY_NAMES[provider], "SERPER_API_KEY", "BROWSERLESS_API_KEY")
+    values = (rules.get(name, "") for name in names)
+    return tuple(v.strip() if isinstance(v, str) else "" for v in values)
+
+
+@st.cache_resource
+def owner_usage():
+    return Lock(), {}
+
+
+def reserve_saved_run(email, now=None):
+    """A best-effort process-local cap, in addition to provider quota controls."""
+    lock, usage = owner_usage()
+    now = time.time() if now is None else now
+    today = int(now // 86400)
+    with lock:
+        for account, record in tuple(usage.items()):
+            if record[0] != today:
+                del usage[account]
+        _, count, last = usage.get(email, (today, 0, float("-inf")))
+        if now - last < 30:
+            return "Wait at least 30 seconds between saved-key requests."
+        if count >= 10:
+            return "The saved-key allowance is 10 runs per day. Use your own key or try tomorrow."
+        usage[email] = (today, count + 1, now)
+    return None
+
 today = date.today()
 with st.sidebar:
     st.header("👇 Enter your trip details")
     with st.expander("API setup", expanded=False):
+        configured, rules = owner_settings()
+        signed_in = configured and st.user.is_logged_in
+        email = authorized_email(st.user, rules.get("allowed_emails", [])) if signed_in else None
+        if configured and not signed_in:
+            if st.button("Sign in with Google"):
+                st.login()
+        elif configured:
+            if not email:
+                st.caption("Saved keys aren't available for this account or sign-in has expired.")
+            if st.button("Sign out"):
+                st.session_state.pop("trip_result", None)
+                st.logout()
+        else:
+            st.caption("Owner sign-in is not configured. You can still enter your own key.")
+        use_saved = bool(email and st.toggle("Use my saved API keys", value=True))
         provider = st.radio("AI provider", list(MODELS), horizontal=True)
-        key = st.text_input(f"{provider} API key", type="password", max_chars=256, key=f"key_{provider}")
-        serper_key = st.text_input("Serper API key (optional)", type="password", max_chars=256,
-                                  help="Finds search results for each destination.")
-        browser_key = st.text_input("Browserless API key (optional)", type="password", max_chars=256,
-                                   help="Reads one supported public reference page.")
+        if use_saved:
+            key, serper_key, browser_key = saved_keys(rules, email, provider)
+            st.caption("This run uses server-side keys and counts toward the owner's quota.")
+            if not key:
+                st.info(f"No saved {provider} key. Pick the other provider or switch off saved keys.")
+        else:
+            key = st.text_input(f"{provider} API key", type="password", max_chars=256, key=f"key_{provider}")
+            serper_key = st.text_input("Serper API key (optional)", type="password", max_chars=256,
+                                      help="Finds search results for each destination.")
+            browser_key = st.text_input("Browserless API key (optional)", type="password", max_chars=256,
+                                       help="Reads one supported public reference page.")
         page_url = st.text_input("Source URL (optional)", max_chars=450,
                                  help="For Browserless: an English Wikipedia article or supported tourism site.")
         st.caption("Your AI provider receives trip details and reference excerpts. Serper sees the destination search; "
@@ -224,6 +312,8 @@ elif submitted:
         st.error("Enter a starting city and one to three destinations separated by semicolons.")
     elif not key.strip():
         st.error(f"Add your {provider} API key under API setup, then submit again.")
+    elif use_saved and (limit_message := reserve_saved_run(email)):
+        st.warning(limit_message)
     else:
         start, end = date_range
         with st.status("🤖 **Agents at work...**", state="running", expanded=True) as status:
