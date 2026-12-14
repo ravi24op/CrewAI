@@ -8,6 +8,8 @@ from urllib.parse import urlsplit, urlunsplit
 import streamlit as st
 
 os.environ.setdefault("CREWAI_DISABLE_TELEMETRY", "true")
+from compare_trips import render_compare
+
 st.set_page_config(page_title="VacAIgent", page_icon="✈️", layout="wide", initial_sidebar_state="expanded")
 
 MODELS = {"Gemini": "gemini/gemini-3.1-flash-lite", "OpenAI": "openai/gpt-4o-mini"}
@@ -177,7 +179,11 @@ def run_crew(origin, cities, start, end, budget, interests, provider, key, refs=
 
 
 st.markdown('<span style="font-size: 78px; line-height: 1">🏖️ VacAIgent</span>', unsafe_allow_html=True)
-st.subheader("Let AI agents plan your next vacation!", divider="rainbow", anchor=False)
+planner_tab, comparison_tab = st.tabs(["Trip Planner", "Compare Trips"])
+with comparison_tab:
+    render_compare()
+with planner_tab:
+    st.subheader("Let AI agents plan your next vacation!", divider="rainbow", anchor=False)
 
 
 OWNER_KEY_NAMES = {"Gemini": "GEMINI_API_KEY", "OpenAI": "OPENAI_API_KEY"}
@@ -247,6 +253,7 @@ def reserve_saved_run(email, now=None):
 today = date.today()
 with st.sidebar:
     st.header("👇 Enter your trip details")
+    st.caption("These inputs are for Trip Planner. Compare Trips uses its own fields.")
     with st.expander("API setup", expanded=False):
         configured, rules = owner_settings()
         signed_in = configured and st.user.is_logged_in
@@ -300,46 +307,47 @@ with st.sidebar:
         '<img src="https://raw.githubusercontent.com/joaomdmoura/crewAI/main/docs/crewai_logo.png" '
         'alt="CrewAI Logo" style="width:100px;"/></a>', unsafe_allow_html=True)
 
-if sample:
-    st.session_state.trip_result = (sample_plan(today + timedelta(days=7), 2),
-                                   ["Jaipur sample itinerary. No live research or API key was used."])
-elif submitted:
-    st.session_state.pop("trip_result", None)
-    cities = parse_cities(destinations)
-    if len(date_range) != 2 or not 1 <= (date_range[1] - date_range[0]).days + 1 <= 14:
-        st.error("Select a start and end date for a trip of 1 to 14 days.")
-    elif not location.strip() or not 1 <= len(cities) <= 3 or any(len(city) > 100 for city in cities):
-        st.error("Enter a starting city and one to three destinations separated by semicolons.")
-    elif not key.strip():
-        st.error(f"Add your {provider} API key under API setup, then submit again.")
-    elif use_saved and (limit_message := reserve_saved_run(email)):
-        st.warning(limit_message)
-    else:
-        start, end = date_range
-        with st.status("🤖 **Agents at work...**", state="running", expanded=True) as status:
-            try:
-                refs, notes = research_candidates(location.strip(), cities, start, end,
-                                                  serper_key.strip(), browser_key.strip(), page_url)
-                report = run_crew(location.strip(), cities, start, end, None, interests, provider, key.strip(),
-                                  refs, progress=lambda label: status.write(label))
-                if not refs:
-                    notes.append("No web sources were used. Verify prices, hours, and availability before booking.")
-                st.session_state.trip_result = (report, notes)
-                status.update(label="✅ Trip Plan Ready!", state="complete", expanded=False)
-            except Exception as exc:
-                code, kind = getattr(exc, "status_code", None), type(exc).__name__.lower()
-                status.update(label="Trip plan could not be generated", state="error", expanded=True)
-                if code in (401, 403) or "authentication" in kind:
-                    st.error(f"{provider} rejected the API key. Check the key and its permissions.")
-                elif code == 429 or "ratelimit" in kind:
-                    st.error(f"{provider} reached its rate limit. Try again later or use the demo.")
-                else:
-                    st.error("The planner couldn't finish. Check your provider key and model access.")
+with planner_tab:
+    if sample:
+        st.session_state.trip_result = (sample_plan(today + timedelta(days=7), 2),
+                                       ["Jaipur sample itinerary. No live research or API key was used."])
+    elif submitted:
+        st.session_state.pop("trip_result", None)
+        cities = parse_cities(destinations)
+        if len(date_range) != 2 or not 1 <= (date_range[1] - date_range[0]).days + 1 <= 14:
+            st.error("Select a start and end date for a trip of 1 to 14 days.")
+        elif not location.strip() or not 1 <= len(cities) <= 3 or any(len(city) > 100 for city in cities):
+            st.error("Enter a starting city and one to three destinations separated by semicolons.")
+        elif not key.strip():
+            st.error(f"Add your {provider} API key under API setup, then submit again.")
+        elif use_saved and (limit_message := reserve_saved_run(email)):
+            st.warning(limit_message)
+        else:
+            start, end = date_range
+            with st.status("🤖 **Agents at work...**", state="running", expanded=True) as status:
+                try:
+                    refs, notes = research_candidates(location.strip(), cities, start, end,
+                                                      serper_key.strip(), browser_key.strip(), page_url)
+                    report = run_crew(location.strip(), cities, start, end, None, interests, provider, key.strip(),
+                                      refs, progress=lambda label: status.write(label))
+                    if not refs:
+                        notes.append("No web sources were used. Verify prices, hours, and availability before booking.")
+                    st.session_state.trip_result = (report, notes)
+                    status.update(label="✅ Trip Plan Ready!", state="complete", expanded=False)
+                except Exception as exc:
+                    code, kind = getattr(exc, "status_code", None), type(exc).__name__.lower()
+                    status.update(label="Trip plan could not be generated", state="error", expanded=True)
+                    if code in (401, 403) or "authentication" in kind:
+                        st.error(f"{provider} rejected the API key. Check the key and its permissions.")
+                    elif code == 429 or "ratelimit" in kind:
+                        st.error(f"{provider} reached its rate limit. Try again later or use the demo.")
+                    else:
+                        st.error("The planner couldn't finish. Check your provider key and model access.")
 
-if "trip_result" in st.session_state:
-    plan_text, notes = st.session_state.trip_result
-    st.subheader("Here is your Trip Plan", anchor=False, divider="rainbow")
-    for note in notes:
-        st.info(note)
-    st.markdown(plan_text)
-    st.download_button("Download itinerary", plan_text, file_name="itinerary.md", mime="text/markdown")
+    if "trip_result" in st.session_state:
+        plan_text, notes = st.session_state.trip_result
+        st.subheader("Here is your Trip Plan", anchor=False, divider="rainbow")
+        for note in notes:
+            st.info(note)
+        st.markdown(plan_text)
+        st.download_button("Download itinerary", plan_text, file_name="itinerary.md", mime="text/markdown")
