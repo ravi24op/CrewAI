@@ -3,14 +3,13 @@ from crewai import Agent
 import os
 import re
 import streamlit as st
-from langchain_core.language_models.chat_models import BaseChatModel
-from crewai import LLM
+from crewai import BaseLLM, LLM
 from tools.browser_tools import BrowserTools
 from tools.calculator_tools import CalculatorTools
 from tools.search_tools import SearchTools
 
 class TripAgents():
-    def __init__(self, llm: BaseChatModel = None):
+    def __init__(self, llm: BaseLLM | None = None):
         if llm is None:
             #self.llm = LLM(model="groq/deepseek-r1-distill-llama-70b")
             self.llm = LLM(model=os.getenv("MODEL", "gemini/gemini-3.5-flash-lite"))

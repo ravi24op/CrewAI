@@ -47,9 +47,10 @@ class BrowserTools(BaseTool):
                 )
                 task = Task(
                     description=f'Analyze and summarize the content below, make sure to include the most relevant information in the summary, return only the summary nothing else.\n\nCONTENT\n----------\n{chunk}',
+                    expected_output='A concise summary of the most relevant information in the provided content.',
                     agent=agent
                 )
-                summary = task.execute()
+                summary = task.execute_sync().raw
                 summaries.append(summary)
             return "\n\n".join(summaries)
         except Exception as e:

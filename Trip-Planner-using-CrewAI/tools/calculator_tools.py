@@ -1,6 +1,7 @@
 import ast
 import math
 import operator
+from typing import cast
 
 from crewai.tools import BaseTool
 from pydantic import BaseModel, Field
@@ -22,7 +23,7 @@ def calculate(operation: str) -> float:
 
     def visit(node):
         if isinstance(node, ast.Constant) and type(node.value) in (int, float):
-            result = float(node.value)
+            result = float(cast(int | float, node.value))
         elif isinstance(node, ast.BinOp) and type(node.op) in OPS:
             result = OPS[type(node.op)](visit(node.left), visit(node.right))
         elif isinstance(node, ast.UnaryOp) and type(node.op) in UNARY:
