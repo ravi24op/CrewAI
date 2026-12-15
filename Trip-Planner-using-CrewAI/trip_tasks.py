@@ -12,7 +12,7 @@ class TripTasks():
     def identify_task(self, agent, origin, cities, interests, range):
         self.__validate_inputs(origin, cities, interests, range)
         return Task(description=dedent(f"""
-            Analyze and select the best city for the trip based
+            Analyze a`nd select the best city for the trip based
             on specific criteria such as weather patterns, seasonal
             events, and travel costs. This task involves comparing
             multiple cities, considering factors like current weather
@@ -84,7 +84,7 @@ class TripTasks():
             Traveling from: {origin}
             Traveler Interests: {interests}
           """),
-            expected_output="A complete 7-day travel plan, formatted as markdown, with a daily schedule and budget.",
+            expected_output="A complete travel plan with exactly one day section for each date in the requested range, formatted as markdown, with a daily schedule and budget.",
             agent=agent)
 
     def __tip_section(self):

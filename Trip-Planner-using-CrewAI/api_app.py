@@ -82,7 +82,7 @@ class TripCrew:
         self.origin = origin
         self.interests = interests
         self.date_range = date_range
-        self.llm = LLM(model="gemini/gemini-2.0-flash")
+        self.llm = LLM(model=os.getenv("MODEL", "gemini/gemini-3.5-flash-lite"))
 
     def run(self):
         try:

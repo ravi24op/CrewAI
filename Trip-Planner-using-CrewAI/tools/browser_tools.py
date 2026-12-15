@@ -1,4 +1,5 @@
 import json
+import os
 import requests
 import streamlit as st
 from crewai.tools import BaseTool
@@ -19,7 +20,8 @@ class BrowserTools(BaseTool):
 
     def _run(self, website: str) -> str:
         try:
-            url = f"https://chrome.browserless.io/content?token={st.secrets['BROWSERLESS_API_KEY']}"
+            api_key = os.getenv("BROWSERLESS_API_KEY") or st.secrets["BROWSERLESS_API_KEY"]
+            url = f"https://chrome.browserless.io/content?token={api_key}"
             payload = json.dumps({"url": website})
             headers = {'cache-control': 'no-cache', 'content-type': 'application/json'}
             response = requests.request("POST", url, headers=headers, data=payload)
@@ -33,7 +35,7 @@ class BrowserTools(BaseTool):
             summaries = []
             
             #llm = LLM(model="groq/deepseek-r1-distill-llama-70b")
-            llm = LLM(model="gemini/gemini-2.0-flash")
+            llm = LLM(model=os.getenv("MODEL", "gemini/gemini-3.5-flash-lite"))
             
             for chunk in content:
                 agent = Agent(

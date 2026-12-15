@@ -1,4 +1,5 @@
 import json
+import os
 import requests
 import streamlit as st
 from crewai.tools import BaseTool
@@ -17,8 +18,9 @@ class SearchTools(BaseTool):
             top_result_to_return = 4
             url = "https://google.serper.dev/search"
             payload = json.dumps({"q": query})
+            api_key = os.getenv("SERPER_API_KEY") or st.secrets["SERPER_API_KEY"]
             headers = {
-                'X-API-KEY': st.secrets['SERPER_API_KEY'],
+                'X-API-KEY': api_key,
                 'content-type': 'application/json'
             }
             response = requests.request("POST", url, headers=headers, data=payload)

@@ -9,6 +9,28 @@ import os
 from dotenv import load_dotenv
 
 
+def install_gemini_turn_compatibility():
+    """Append a user turn to Gemini histories that end with an assistant turn."""
+    from crewai.agents.crew_agent_executor import CrewAgentExecutor
+
+    original_get_llm_response = CrewAgentExecutor._invoke_loop.__globals__["get_llm_response"]
+
+    def get_llm_response_with_user_turn(*args, **kwargs):
+        messages = kwargs.get("messages")
+        llm = kwargs.get("llm")
+        if (
+            messages
+            and llm is not None
+            and "gemini" in getattr(llm, "model", "").lower()
+            and messages[-1].get("role") == "assistant"
+        ):
+            messages = [*messages, {"role": "user", "content": "Please continue."}]
+            kwargs["messages"] = messages
+        return original_get_llm_response(*args, **kwargs)
+
+    CrewAgentExecutor._invoke_loop.__globals__["get_llm_response"] = get_llm_response_with_user_turn
+
+
 class TripCrew:
     def __init__(self, origin, cities, date_range, interests):
         self.cities = cities
@@ -16,7 +38,7 @@ class TripCrew:
         self.interests = interests
         self.date_range = date_range
         #self.llm = LLM(model="groq/deepseek-r1-distill-llama-70b")
-        self.llm = LLM(model="gemini/gemini-2.5-flash")
+        self.llm = LLM(model=os.getenv("MODEL", "gemini/gemini-3.5-flash-lite"))
 
 
     def run(self):
@@ -73,6 +95,7 @@ def validate_date(date_str):
 def main():
     # Load environment variables from .env file
     load_dotenv()
+    install_gemini_turn_compatibility()
     
     # Check if required API keys are set
     required_keys = ['GEMINI_API_KEY', 'SERPER_API_KEY', 'BROWSERLESS_API_KEY']

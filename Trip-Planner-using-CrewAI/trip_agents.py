@@ -1,5 +1,6 @@
 
 from crewai import Agent
+import os
 import re
 import streamlit as st
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -12,7 +13,7 @@ class TripAgents():
     def __init__(self, llm: BaseChatModel = None):
         if llm is None:
             #self.llm = LLM(model="groq/deepseek-r1-distill-llama-70b")
-            self.llm = LLM(model="gemini/gemini-2.5-flash")
+            self.llm = LLM(model=os.getenv("MODEL", "gemini/gemini-3.5-flash-lite"))
         else:
             self.llm = llm
 
