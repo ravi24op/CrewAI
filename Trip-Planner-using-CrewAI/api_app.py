@@ -82,9 +82,12 @@ class TripCrew:
         self.origin = origin
         self.interests = interests
         self.date_range = date_range
-        self.llm = LLM(model=os.getenv("MODEL", "gemini/gemini-3.5-flash-lite"))
+        self.llm = LLM(
+            model=os.getenv("MODEL", "gemini/gemini-3.5-flash-lite"),
+            num_retries=2,
+        )
 
-    def run(self):
+    async def run(self):
         try:
             agents = TripAgents(llm=self.llm)
             tasks = TripTasks()
@@ -123,14 +126,20 @@ class TripCrew:
                 verbose=True
             )
 
-            result = crew.kickoff()
+            result = await crew.kickoff_async()
             # Convert CrewOutput to string and ensure it's properly formatted
             return result.raw if hasattr(result, 'raw') else str(result)
         except Exception as e:
-            raise HTTPException(
-                status_code=500,
-                detail=str(e)
+            error_message = str(e)
+            status_code = (
+                503
+                if "503" in error_message and "UNAVAILABLE" in error_message
+                else 500
             )
+            raise HTTPException(
+                status_code=status_code,
+                detail=error_message,
+            ) from e
 
 @app.get("/")
 async def root():
@@ -163,7 +172,7 @@ async def plan_trip(
             trip_request.interests
         )
         
-        itinerary = trip_crew.run()
+        itinerary = await trip_crew.run()
         
         # Ensure itinerary is a string
         if not isinstance(itinerary, str):
@@ -175,11 +184,14 @@ async def plan_trip(
             itinerary=itinerary
         )
     
+    except HTTPException:
+        raise
     except Exception as e:
+        error_message = str(e)
         return TripResponse(
             status="error",
             message="Failed to generate trip plan",
-            error=str(e)
+            error=error_message,
         )
 
 @app.get("/api/v1/health")
